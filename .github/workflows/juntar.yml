@@ -1,0 +1,31 @@
+# Junta los pedazos Remarca.zip.001, .002... de una versión en Remarca.zip y la publica.
+# Lo dispara herramientas/publicar.py: así desde la PC solo se suben pedazos chicos, que aguantan los microcortes.
+name: Juntar zip
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versión (ej. v0.9.2)"
+        required: true
+      sha256:
+        description: "Huella SHA-256 del zip completo"
+        required: true
+permissions:
+  contents: write
+jobs:
+  juntar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      HUELLA: ${{ inputs.sha256 }}
+    steps:
+      - name: Juntar, verificar y publicar
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Remarca.zip.*' --dir partes
+          cat $(ls partes/Remarca.zip.* | sort) > Remarca.zip
+          echo "$HUELLA  Remarca.zip" | sha256sum -c -
+          gh release upload "$TAG" Remarca.zip --clobber --repo "$GITHUB_REPOSITORY"
+          for f in partes/*; do gh release delete-asset "$TAG" "$(basename "$f")" --repo "$GITHUB_REPOSITORY" -y; done
+          gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
