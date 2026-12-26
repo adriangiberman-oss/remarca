@@ -1,4 +1,5 @@
-# Junta los pedazos Remarca.zip.001, .002... de una versión en Remarca.zip y la publica.
+# Arma Remarca.zip de una versión y la publica: con los pedazos del zip entero (Remarca.zip.001, .002...) o, si viene
+# "base", con lo que cambió desde esa versión (Remarca.dif.001...). Si la huella no coincide, no publica nada.
 # Lo dispara herramientas/publicar.py: así desde la PC solo se suben pedazos chicos, que aguantan los microcortes.
 name: Juntar zip
 on:
@@ -10,6 +11,9 @@ on:
       sha256:
         description: "Huella SHA-256 del zip completo"
         required: true
+      base:
+        description: "Versión anterior, si se subió solo la diferencia (ej. v0.9.3)"
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -19,13 +23,25 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
       HUELLA: ${{ inputs.sha256 }}
+      BASE: ${{ inputs.base }}
     steps:
       - name: Juntar, verificar y publicar
         run: |
           set -euo pipefail
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Remarca.zip.*' --dir partes
-          cat $(ls partes/Remarca.zip.* | sort) > Remarca.zip
+          export GH_REPO="$GITHUB_REPOSITORY"
+          if [ -n "$BASE" ]; then
+            gh release download "$TAG" --pattern 'Remarca.dif.*' --dir partes
+            gh release download "$BASE" --pattern Remarca.zip --output viejo.zip
+            unzip -p viejo.zip Remarca/Remarca.exe | cat viejo.zip - > prefijo
+            cat $(ls partes/Remarca.dif.* | sort) > cambio.zst
+            zstd -d --long=31 --patch-from=prefijo cambio.zst -o Remarca.zip
+          else
+            gh release download "$TAG" --pattern 'Remarca.zip.*' --dir partes
+            cat $(ls partes/Remarca.zip.* | sort) > Remarca.zip
+          fi
           echo "$HUELLA  Remarca.zip" | sha256sum -c -
           gh release upload "$TAG" Remarca.zip --clobber --repo "$GITHUB_REPOSITORY"
-          for f in partes/*; do gh release delete-asset "$TAG" "$(basename "$f")" --repo "$GITHUB_REPOSITORY" -y; done
+          for f in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
+            if [ "$f" != Remarca.zip ]; then gh release delete-asset "$TAG" "$f" -y; fi
+          done
           gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
