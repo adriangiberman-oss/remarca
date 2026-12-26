@@ -133,8 +133,10 @@
   </ul>
   <div class="acciones">
     <a class="boton" data-enlace="descarga" href="#">Descargar la prueba gratis</a>
+    <a class="boton sec" data-enlace="pago" data-opcional href="#">Pagar con Mercado Pago</a>
     <a class="boton sec" data-enlace="whatsapp" href="#">Quiero contratarlo</a>
   </div>
+  <p class="chico" data-si="pago">Pagás $18.000 con Mercado Pago y nos mandás por WhatsApp el código de tu PC (está en "Activar licencia"): te llega la clave del mes en el día.</p>
 </div></section>
 
 <section id="preguntas"><div class="ancho" style="max-width:820px">
@@ -167,22 +169,28 @@
 
 <script>
   // Completar acá. WhatsApp con código de país y sin signos (ej: 5491123456789).
+  // pago: el link de suscripción de Mercado Pago (https://www.mercadopago.com.ar/subscriptions/checkout?...);
+  // vacío, el botón de pago no aparece.
   const CONTACTO = {
     whatsapp: "5491136292415",
     mail: "adriangiberman@gmail.com",
     descarga: "https://github.com/adriangiberman-oss/remarca/releases/latest/download/Remarca.zip",
+    pago: "https://mpago.la/2g9DHAG",
   };
   const mensaje = encodeURIComponent("Hola, quiero consultar por Remarca.");
   const enlaces = {
     whatsapp: CONTACTO.whatsapp && `https://wa.me/${CONTACTO.whatsapp}?text=${mensaje}`,
     mail: CONTACTO.mail && `mailto:${CONTACTO.mail}?subject=${encodeURIComponent("Consulta por Remarca")}`,
     descarga: CONTACTO.descarga,
+    pago: CONTACTO.pago,
   };
   document.querySelectorAll("[data-enlace]").forEach(a => {
     const url = enlaces[a.dataset.enlace];
     if (url) { a.href = url; if (a.dataset.enlace !== "mail") a.target = "_blank"; }
+    else if ("opcional" in a.dataset) a.remove();
     else { a.classList.add("falta"); a.title = "Falta completar en CONTACTO"; }
   });
+  document.querySelectorAll("[data-si]").forEach(e => { if (!enlaces[e.dataset.si]) e.remove(); });
 </script>
 </body>
 </html>
